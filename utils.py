@@ -282,18 +282,28 @@ def load_episode_split_manifest(path, dataset=None):
     if missing:
         raise ValueError(f"episode split manifest is missing keys: {sorted(missing)}")
 
-    split_arrays = {
-        name: np.asarray(manifest["splits"][name], dtype=np.int64)
-        for name in ("train", "val", "test")
-    }
-    manifest["split_sha256"] = {
-        name: manifest.get("split_sha256", {}).get(name, _int64_sha256(values))
-        for name, values in split_arrays.items()
-    }
+    hashes = manifest.setdefault("split_sha256", {})
+    for field in ("splits", "split_sha256"):
+        if not isinstance(manifest[field], dict):
+            raise TypeError(f"{field} must be a JSON object")
+
+    split_arrays = {}
+    for name in ("train", "val", "test"):
+        ids = manifest["splits"].get(name)
+        # Check JSON types before NumPy can truncate floats or convert booleans.
+        if not isinstance(ids, list) or any(type(i) is not int for i in ids):
+            raise ValueError(f"{name} split must be a list of integer episode IDs")
+        split_arrays[name] = np.asarray(ids, dtype=np.int64)
+
     combined = np.concatenate(list(split_arrays.values()))
     expected = np.arange(int(manifest["num_episodes"]), dtype=np.int64)
     if combined.size != expected.size or not np.array_equal(np.sort(combined), expected):
         raise ValueError("episode split manifest is not a disjoint full partition")
+
+    for name, values in split_arrays.items():
+        digest = _int64_sha256(values)
+        if hashes.setdefault(name, digest) != digest:
+            raise ValueError(f"{name} split SHA256 mismatch")
 
     if dataset is not None:
         lengths = np.asarray(dataset.lengths, dtype=np.int64)
