@@ -133,6 +133,20 @@ def get_episodes_length(dataset, episodes):
     return np.array(lengths)
 
 
+def sample_start_rows(valid_mask, num_eval, rng):
+    """Sample distinct valid start rows in the increasing order HDF5 requires."""
+    valid_indices = np.flatnonzero(valid_mask)
+    print(valid_indices.size, "valid starting points found for evaluation.")
+    if num_eval > valid_indices.size:
+        raise ValueError(
+            f"Requested {num_eval} evaluations but found only "
+            f"{valid_indices.size} valid starting points"
+        )
+    rows = rng.choice(valid_indices, size=num_eval, replace=False)
+    rows.sort()
+    return rows
+
+
 def get_dataset(cfg, dataset_name):
     dataset_path = Path(cfg.cache_dir or swm.data.utils.get_cache_dir())
     dataset = swm.data.HDF5Dataset(
@@ -285,12 +299,7 @@ def run(cfg: DictConfig):
             [max_start_idx_dict[ep_id] for ep_id in dataset.get_col_data(col_name)]
         )
         valid_mask = dataset.get_col_data("step_idx") <= max_start_per_row
-        valid_indices = np.nonzero(valid_mask)[0]
-        print(valid_mask.sum(), "valid starting points found for evaluation.")
-        random_episode_indices = g.choice(
-            len(valid_indices) - 1, size=cfg.eval.num_eval, replace=False
-        )
-        random_episode_indices = np.sort(valid_indices[random_episode_indices])
+        random_episode_indices = sample_start_rows(valid_mask, cfg.eval.num_eval, g)
         print(random_episode_indices)
         eval_episodes = dataset.get_row_data(random_episode_indices)[col_name]
         eval_start_idx = dataset.get_row_data(random_episode_indices)["step_idx"]
