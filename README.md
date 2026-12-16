@@ -69,7 +69,7 @@
 
 ## Why INTACT?
 
-We introduce **INTACT** (**IN**tent-To-**ACT**ion), an end-to-end JEPA that
+We introduce **INTACT** (**IN**tent-**T**o-**ACT**ion), an end-to-end JEPA that
 turns action-labeled, reward-free trajectories into a deployable
 intent-to-action interface. The name captures both the structure we impose and
 the information we preserve:
